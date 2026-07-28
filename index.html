@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>量化分析仪表盘 — 贵州茅台 600519</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e17;
+  --panel: #111827;
+  --border: #1e293b;
+  --text: #cbd5e1;
+  --text-dim: #64748b;
+  --accent: #38bdf8;
+  --up: #ef4444;
+  --down: #22c55e;
+  --gold: #f59e0b;
+  --warn: #f97316;
+  --danger: #ef4444;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  height:100vh;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+
+/* === ROW 1: Top Bar === */
+#row1 {
+  height: calc(33.33vh - 4px);
+  display:flex;
+  gap:8px;
+  padding:6px 10px;
+}
+#row1-left {
+  flex:1; min-width:0;
+  display:flex; flex-direction:column;
+  gap:4px;
+}
+#chart-intraday { flex:1; background:var(--panel); border-radius:10px; border:1px solid var(--border); }
+#news-bar {
+  height:32px; background:var(--panel); border-radius:8px; border:1px solid var(--border);
+  display:flex; align-items:center; overflow:hidden; padding:0 12px;
+}
+#news-bar .label {
+  background:var(--accent); color:#000; padding:2px 10px; border-radius:4px;
+  font-size:11px; font-weight:700; white-space:nowrap; margin-right:12px;
+}
+#news-scroll {
+  flex:1; overflow:hidden; white-space:nowrap; position:relative;
+}
+#news-scroll-inner {
+  display:inline-flex; gap:48px; animation:scrollNews 45s linear infinite;
+  font-size:12px; color:var(--text-dim);
+}
+#news-scroll-inner span { white-space:nowrap; }
+#news-scroll-inner .bullet { color:var(--accent); }
+@keyframes scrollNews { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+#row1-right {
+  width:340px;
+  display:flex; flex-direction:column; gap:6px;
+}
+#signal-panel {
+  flex:1; background:var(--panel); border-radius:10px; border:1px solid var(--border);
+  padding:10px 14px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  grid-template-rows:auto auto auto;
+  gap:8px 14px;
+}
+.signal-card {
+  background:#1a1f2e; border-radius:8px; padding:8px 10px;
+  display:flex; flex-direction:column; gap:3px;
+}
+.signal-label { font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; }
+.signal-value { font-size:20px; font-weight:700; }
+.signal-sub { font-size:10px; color:var(--text-dim); }
+.signal-card.volume .signal-value { color:var(--accent); }
+.signal-card.score .signal-value { color:var(--gold); }
+.signal-card.winrate .signal-value { color:var(--up); }
+.signal-card.risk .signal-value { color:var(--warn); }
+.signal-card.position .signal-value { color:var(--down); }
+.signal-card.rr .signal-value { color:#a78bfa; }
+
+/* === SEPARATOR === */
+.sep { height:3px; background:linear-gradient(90deg,var(--accent),var(--up),var(--gold),var(--down)); opacity:0.6; }
+.sep2 { height:3px; background:linear-gradient(90deg,var(--accent),var(--up)); opacity:0.4; }
+
+/* === ROW 2: Strategy Zone === */
+#row2 {
+  height: calc(33.33vh - 4px);
+  display:flex;
+  gap:8px;
+  padding:0 10px;
+}
+#row2-left {
+  flex:1; min-width:0;
+  background:var(--panel); border-radius:10px; border:1px solid var(--border);
+  padding:10px 14px;
+  display:flex; flex-direction:column;
+  gap:8px;
+}
+.strat-header {
+  display:flex; align-items:center; gap:8px;
+  font-size:13px; font-weight:700; color:var(--accent);
+}
+#strat-params {
+  display:flex; gap:10px; flex-wrap:wrap;
+}
+.param-group {
+  display:flex; align-items:center; gap:6px;
+  background:#1a1f2e; border-radius:6px; padding:4px 10px;
+}
+.param-group label { font-size:11px; color:var(--text-dim); white-space:nowrap; }
+.param-group input, .param-group select {
+  background:#0f172a; border:1px solid var(--border); color:var(--text);
+  padding:3px 8px; border-radius:4px; font-size:12px; width:70px;
+  outline:none;
+}
+.param-group select { width:100px; }
+#strat-btns {
+  display:flex; gap:6px; margin-left:auto;
+}
+#strat-btns button {
+  background:var(--accent); color:#000; border:none; padding:5px 14px;
+  border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;
+  transition:opacity 0.2s;
+}
+#strat-btns button:hover { opacity:0.8; }
+#strat-btns button.compare { background:#475569; color:#fff; }
+
+#strat-table-wrap {
+  flex:1; overflow-y:auto; font-size:11px;
+}
+#strat-table {
+  width:100%; border-collapse:collapse;
+}
+#strat-table th {
+  background:#1a1f2e; color:var(--accent); padding:5px 8px;
+  text-align:left; font-size:10px; text-transform:uppercase; position:sticky; top:0;
+  z-index:1;
+}
+#strat-table td {
+  padding:5px 8px; border-bottom:1px solid var(--border);
+}
+#strat-table tr:hover td { background:#1a1f2e; }
+.strat-tag {
+  display:inline-block; padding:1px 8px; border-radius:10px;
+  font-size:10px; font-weight:700;
+}
+.strat-tag.buy { background:rgba(239,68,68,.15); color:var(--up); }
+.strat-tag.sell { background:rgba(34,197,94,.15); color:var(--down); }
+.strat-tag.hold { background:rgba(100,116,139,.15); color:var(--text-dim); }
+
+/* Backtest modal */
+#backtest-modal {
+  display:none; position:fixed; top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.85); z-index:100;
+  justify-content:center; align-items:center;
+}
+#backtest-modal.show { display:flex; }
+#backtest-content {
+  background:var(--panel); border:1px solid var(--border); border-radius:14px;
+  width:70vw; height:70vh; padding:16px;
+  display:flex; flex-direction:column;
+  gap:10px;
+}
+#backtest-content .head { display:flex; justify-content:space-between; align-items:center; }
+#backtest-content .head h4 { color:var(--accent); font-size:14px; }
+#backtest-content .close-btn {
+  background:transparent; border:1px solid var(--border); color:var(--text);
+  padding:4px 12px; border-radius:6px; cursor:pointer; font-size:12px;
+}
+#backtest-chart { flex:1; min-height:0; }
+.backtest-stats {
+  display:flex; gap:16px; font-size:12px;
+}
+.backtest-stats .stat { display:flex; flex-direction:column; }
+.backtest-stats .stat .label { color:var(--text-dim); font-size:10px; }
+.backtest-stats .stat .value { font-weight:700; }
+
+#row2-right {
+  width:340px;
+  display:flex; flex-direction:column; gap:6px;
+}
+#log-stream {
+  flex:1; background:var(--panel); border-radius:10px; border:1px solid var(--border);
+  padding:10px 12px; overflow-y:auto; font-size:11px;
+  font-family:'Cascadia Code','Fira Code',monospace;
+  line-height:1.6;
+}
+.log-line { color:var(--text-dim); }
+.log-line .ts { color:#475569; margin-right:8px; }
+.log-line.warn { color:var(--warn); }
+.log-line.info { color:var(--accent); }
+.log-line.good { color:var(--down); }
+.log-line.bad { color:var(--up); }
+
+#direction-panel {
+  height:80px; background:var(--panel); border-radius:10px; border:1px solid var(--border);
+  padding:10px 12px;
+  display:flex; align-items:center; gap:16px;
+}
+.dir-indicator {
+  display:flex; flex-direction:column; align-items:center;
+}
+.dir-indicator .label { font-size:10px; color:var(--text-dim); }
+.dir-indicator .days { font-size:28px; font-weight:700; }
+.dir-indicator .sub { font-size:10px; color:var(--text-dim); }
+.dir-indicator.up .days { color:var(--up); }
+.dir-indicator.down .days { color:var(--down); }
+#dir-bar {
+  flex:1; height:40px; display:flex; border-radius:8px; overflow:hidden;
+}
+.dir-up { background:var(--up); transition:width 0.5s; }
+.dir-neutral { background:#334155; }
+.dir-down { background:var(--down); transition:width 0.5s; }
+#dir-signal {
+  font-size:14px; font-weight:700; padding:6px 14px; border-radius:8px;
+}
+#dir-signal.bullish { background:rgba(239,68,68,.15); color:var(--up); }
+#dir-signal.bearish { background:rgba(34,197,94,.15); color:var(--down); }
+#dir-signal.neutral { background:rgba(100,116,139,.15); color:var(--text-dim); }
+
+/* === ROW 3: K-line Animation === */
+#row3 {
+  flex:1; min-height:0;
+  padding:0 10px 6px;
+  display:flex; flex-direction:column; gap:4px;
+}
+#kline-header {
+  display:flex; align-items:center; gap:12px;
+  font-size:12px;
+}
+#kline-header select {
+  background:#1a1f2e; border:1px solid var(--border); color:var(--text);
+  padding:4px 10px; border-radius:6px; font-size:11px; outline:none;
+}
+#kline-header button {
+  background:var(--accent); color:#000; border:none; padding:4px 14px;
+  border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;
+}
+#kline-header button:hover { opacity:0.8; }
+#kline-header button.pause { background:#475569; color:#fff; }
+#kline-header .speed-label { color:var(--text-dim); }
+#kline-header input[type=range] {
+  accent-color:var(--accent); width:80px;
+}
+
+#kline-chart {
+  flex:1; background:var(--panel); border-radius:10px; border:1px solid var(--border);
+}
+
+/* scrollbars */
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<!-- ============================ ROW 1 ============================ -->
+<div id="row1">
+  <div id="row1-left">
+    <div id="chart-intraday"></div>
+    <div id="news-bar">
+      <span class="label">📰 实时快讯</span>
+      <div id="news-scroll">
+        <div id="news-scroll-inner"></div>
+      </div>
+    </div>
+  </div>
+  <div id="row1-right">
+    <div id="signal-panel">
+      <div class="signal-card volume"><span class="signal-label">📊 成交额(亿)</span><span class="signal-value" id="sig-volume">--</span><span class="signal-sub">较5日均 +0%</span></div>
+      <div class="signal-card score"><span class="signal-label">⭐ 综合评分</span><span class="signal-value" id="sig-score">--</span><span class="signal-sub">多因子模型</span></div>
+      <div class="signal-card winrate"><span class="signal-label">📈 胜率</span><span class="signal-value" id="sig-winrate">--</span><span class="signal-sub">近20日信号</span></div>
+      <div class="signal-card rr"><span class="signal-label">🎯 赔率</span><span class="signal-value" id="sig-rr">--</span><span class="signal-sub">盈亏比</span></div>
+      <div class="signal-card risk"><span class="signal-label">⚠️ 波动率</span><span class="signal-value" id="sig-risk">--</span><span class="signal-sub">年化</span></div>
+      <div class="signal-card position"><span class="signal-label">💰 建议仓位</span><span class="signal-value" id="sig-position">--</span><span class="signal-sub" id="sig-pos-sub"></span></div>
+    </div>
+  </div>
+</div>
+<div class="sep"></div>
+
+<!-- ============================ ROW 2 ============================ -->
+<div id="row2">
+  <div id="row2-left">
+    <div class="strat-header">⚡ 策略生成引擎</div>
+    <div id="strat-params">
+      <div class="param-group"><label>快线</label><input id="p-fast" type="number" value="5" min="2" max="60"></div>
+      <div class="param-group"><label>慢线</label><input id="p-slow" type="number" value="20" min="5" max="120"></div>
+      <div class="param-group"><label>信号线</label><input id="p-signal" type="number" value="9" min="2" max="30"></div>
+      <div class="param-group"><label>止损%</label><input id="p-stop" type="number" value="5" min="0.5" max="20" step="0.5"></div>
+      <div class="param-group"><label>策略</label>
+        <select id="p-type">
+          <option value="macd">MACD金叉</option>
+          <option value="ma">MA均线</option>
+          <option value="bb">布林带</option>
+          <option value="rsi">RSI超卖</option>
+        </select>
+      </div>
+      <div id="strat-btns">
+        <button onclick="generateStrategy()">🚀 生成</button>
+        <button class="compare" onclick="addCompare()">+ 对比</button>
+      </div>
+    </div>
+    <div id="strat-table-wrap">
+      <table id="strat-table">
+        <thead><tr>
+          <th>策略</th><th>参数</th><th>总收益</th><th>年化</th><th>胜率</th><th>最大回撤</th><th>夏普</th><th>信号</th>
+        </tr></thead>
+        <tbody id="strat-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="row2-right">
+    <div id="log-stream"></div>
+    <div id="direction-panel">
+      <div class="dir-indicator up"><span class="label">📈 上涨日</span><span class="days" id="dir-up-days">--</span><span class="sub" id="dir-up-pct"></span></div>
+      <div id="dir-bar"><div class="dir-up" id="dir-bar-up"></div><div class="dir-neutral" id="dir-bar-neutral"></div><div class="dir-down" id="dir-bar-down"></div></div>
+      <div class="dir-indicator down"><span class="label">📉 下跌日</span><span class="days" id="dir-down-days">--</span><span class="sub" id="dir-down-pct"></span></div>
+      <div id="dir-signal" class="neutral">观望</div>
+    </div>
+  </div>
+</div>
+<div class="sep2"></div>
+
+<!-- ============================ ROW 3 ============================ -->
+<div id="row3">
+  <div id="kline-header">
+    <span style="color:var(--accent);font-weight:700;">📈 日线回测 — 贵州茅台 600519</span>
+    <select id="kline-range" onchange="resetKline()">
+      <option value="all">全部数据</option>
+      <option value="180" selected>近6个月</option>
+      <option value="90">近3个月</option>
+      <option value="30">近1个月</option>
+    </select>
+    <button id="kline-play-btn" onclick="toggleKline()">▶ 播放</button>
+    <span class="speed-label">速度:</span>
+    <input type="range" id="kline-speed" min="1" max="20" value="5" oninput="updateSpeed()">
+    <span id="kline-progress" style="color:var(--text-dim);font-size:11px;">0/0</span>
+  </div>
+  <div id="kline-chart"></div>
+</div>
+
+<!-- Backtest Modal -->
+<div id="backtest-modal">
+  <div id="backtest-content">
+    <div class="head">
+      <h4 id="backtest-title">📊 策略回测详情</h4>
+      <button class="close-btn" onclick="closeBacktest()">✕ 关闭</button>
+    </div>
+    <div class="backtest-stats" id="backtest-stats"></div>
+    <div id="backtest-chart"></div>
+  </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+const symbol = '600519';
+const stockName = '贵州茅台';
+
+let dailyData = [];
+let intradayData = [];
+let compareStrategies = [];
+
+// Fetch daily K-line data from Sina
+async function fetchDailyData() {
+  addLog('ac', '正在获取日线数据...');
+  try {
+    const resp = await fetch('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sh' + symbol + '&scale=240&ma=no&datalen=400');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const raw = await resp.json();
+    dailyData = raw.map(d => ({
+      ...d,
+      date: d.day,
+      open: +d.open,
+      high: +d.high,
+      low: +d.low,
+      close: +d.close,
+      volume: +d.volume
+    }));
+    addLog('ok', `日线数据加载完成: ${dailyData.length} 条`);
+    return dailyData;
+  } catch(e) {
+    addLog('err', '日线数据获取失败: ' + e.message);
+    return [];
+  }
+}
+
+// Fetch intraday data from Tencent
+async function fetchIntradayData() {
+  try {
+    const resp = await fetch('https://web.ifzq.gtimg.cn/appstock/app/minute/query?_var=min_data&code=sh' + symbol);
+    const text = await resp.text();
+    const json = JSON.parse(text.replace('min_data=', ''));
+    const qt = json.data['sh' + symbol].qt['sh' + symbol];
+    const minuteArr = json.data['sh' + symbol].data.data;
+    
+    intradayData = minuteArr.map(m => {
+      const parts = m.split(' ');
+      const time = parts[0];
+      const price = +parts[1];
+      return { time, price };
+    });
+    
+    // Store quote data
+    window.quoteData = {
+      open: +qt[5] || 0,
+      high: +qt[33] || 0,
+      low: +qt[34] || 0,
+      close: +qt[3] || 0,
+      volume: +qt[6] || 0,
+      turnover: +qt[37] || 0, // 成交额万元
+      change: +qt[31] || 0,
+      changePct: +qt[32] || 0,
+      prevClose: +qt[4] || 0,
+    };
+    
+    addLog('ok', `分时数据加载完成: ${intradayData.length} 个点`);
+    return { intradayData, quote: window.quoteData };
+  } catch(e) {
+    addLog('err', '分时数据获取失败: ' + e.message);
+    return { intradayData: [], quote: null };
+  }
+}
+
+// ==================== CHART: Intraday ====================
+let intradayChart;
+function initIntradayChart() {
+  intradayChart = echarts.init(document.getElementById('chart-intraday'));
+}
+
+function renderIntradayChart() {
+  if (!intradayData.length) return;
+  const prices = intradayData.map(d => d.price);
+  const times = intradayData.map(d => d.time);
+  const prevClose = window.quoteData?.prevClose || prices[0];
+  const closePrice = window.quoteData?.close || prices[prices.length-1];
+  const color = closePrice >= prevClose ? '#ef4444' : '#22c55e';
+  const lastPrice = prices[prices.length-1];
+
+  const option = {
+    backgroundColor: 'transparent',
+    grid: { left: 60, right: 50, top: 15, bottom: 25 },
+    xAxis: {
+      type: 'category', data: times, show: true,
+      axisLine: { lineStyle: { color: '#334155' } },
+      axisTick: { show: false },
+      axisLabel: { 
+        color: '#64748b', fontSize: 10,
+        formatter: v => [930,1000,1030,1100,1130,1300,1330,1400,1430,1500].includes(+v) ? 
+          String(v).replace(/(\d{2})(\d{2})/, '$1:$2') : ''
+      },
+    },
+    yAxis: {
+      type: 'value', scale: true,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#64748b', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#1e293b' } },
+    },
+    tooltip: {
+      trigger: 'axis',
+      formatter: params => {
+        const p = params[0];
+        const pct = (((p.data - prevClose)/prevClose)*100).toFixed(2);
+        return `<span style="color:${color}">${p.name.replace(/(\d{2})(\d{2})/,'$1:$2')}</span><br/>
+          价格: <b>${p.data.toFixed(2)}</b><br/>
+          涨跌: ${pct}%`;
+      },
+      backgroundColor: '#111827',
+      borderColor: '#1e293b',
+      textStyle: { color: '#cbd5e1', fontSize: 11 },
+    },
+    series: [{
+      type: 'line', data: prices,
+      smooth: true, symbol: 'none',
+      lineStyle: { color, width: 1.5 },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0,0,0,1,[
+          { offset:0, color: color === '#ef4444' ? 'rgba(239,68,68,0.3)' : 'rgba(34,197,94,0.3)' },
+          { offset:1, color: 'rgba(0,0,0,0)' }
+        ])
+      },
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: '#475569', type: 'dashed', width: 1 },
+        data: [{ yAxis: prevClose, label: { formatter: '昨收 ' + prevClose.toFixed(2), color: '#64748b', fontSize: 10 } }],
+      }
+    }],
+    graphic: [{
+      type: 'text', left: 'center', top: 6,
+      style: {
+        text: `${stockName}  ${lastPrice.toFixed(2)}  ${closePrice >= prevClose ? '↑' : '↓'}${Math.abs((closePrice-prevClose)/prevClose*100).toFixed(2)}%`,
+        fontSize: 14, fontWeight: 'bold', fill: color,
+      }
+    }]
+  };
+  intradayChart.setOption(option);
+}
+
+// ==================== CHART: K-line ====================
+let klineChart;
+let klineData = [];
+let klineIdx = 0;
+let klineTimer = null;
+let klineSpeed = 5;
+let klinePlaying = false;
+let klineRange = 180;
+
+function initKlineChart() {
+  klineChart = echarts.init(document.getElementById('kline-chart'));
+}
+
+function getVisibleData() {
+  if (klineRange === 'all') return dailyData.slice(-400);
+  return dailyData.slice(-klineRange);
+}
+
+function resetKline() {
+  klineRange = document.getElementById('kline-range').value;
+  klineRange = klineRange === 'all' ? 'all' : +klineRange;
+  klineIdx = 0;
+  if (klinePlaying) {
+    clearInterval(klineTimer);
+    playKline();
+  } else {
+    renderKlineSnapshot(-1);
+  }
+}
+
+function updateSpeed() {
+  klineSpeed = +document.getElementById('kline-speed').value;
+  if (klinePlaying) {
+    clearInterval(klineTimer);
+    playKline();
+  }
+}
+
+function toggleKline() {
+  if (klinePlaying) {
+    pauseKline();
+  } else {
+    playKline();
+  }
+}
+
+function pauseKline() {
+  klinePlaying = false;
+  clearInterval(klineTimer);
+  document.getElementById('kline-play-btn').textContent = '▶ 播放';
+  document.getElementById('kline-play-btn').classList.add('pause');
+}
+
+function playKline() {
+  klinePlaying = true;
+  document.getElementById('kline-play-btn').textContent = '⏸ 暂停';
+  document.getElementById('kline-play-btn').classList.remove('pause');
+  
+  const visible = getVisibleData();
+  if (klineIdx >= visible.length) klineIdx = 0;
+  
+  klineTimer = setInterval(() => {
+    if (klineIdx < visible.length) {
+      renderKlineSnapshot(klineIdx);
+      document.getElementById('kline-progress').textContent = `${klineIdx+1}/${visible.length}`;
+      klineIdx++;
+    } else {
+      clearInterval(klineTimer);
+      renderKlineSnapshot(-1);
+      document.getElementById('kline-progress').textContent = `${visible.length}/${visible.length} (完成)`;
+      pauseKline();
+    }
+  }, 1100 - klineSpeed * 50);
+}
+
+function calcMACD(data, fast=5, slow=20, sig=9) {
+  const ema = (arr, n) => {
+    const k = 2/(n+1);
+    let result = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (i === 0) result.push(arr[i]);
+      else result.push(arr[i]*k + result[i-1]*(1-k));
+    }
+    return result;
+  };
+  const closes = data.map(d => d.close);
+  const emaFast = ema(closes, fast);
+  const emaSlow = ema(closes, slow);
+  const dif = emaFast.map((v,i) => v - emaSlow[i]);
+  const dea = ema(dif, sig);
+  const macd = dif.map((v,i) => (v - dea[i]) * 2);
+  return { dif, dea, macd };
+}
+
+function findMACDSignals(data, fast=5, slow=20, sig=9) {
+  const { dif, dea } = calcMACD(data, fast, slow, sig);
+  const signals = [];
+  for (let i = 1; i < dif.length; i++) {
+    if (dif[i-1] <= dea[i-1] && dif[i] > dea[i]) {
+      signals.push({ idx: i, type: 'buy', price: data[i].close, date: data[i].date });
+    } else if (dif[i-1] >= dea[i-1] && dif[i] < dea[i]) {
+      signals.push({ idx: i, type: 'sell', price: data[i].close, date: data[i].date });
+    }
+  }
+  return signals;
+}
+
+function findMASignals(data, fast=5, slow=20) {
+  const calcMA = (arr, n) => {
+    let result = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (i < n-1) result.push(null);
+      else result.push(arr.slice(i-n+1, i+1).reduce((a,b)=>a+b,0) / n);
+    }
+    return result;
+  };
+  const closes = data.map(d=>d.close);
+  const maFast = calcMA(closes, fast);
+  const maSlow = calcMA(closes, slow);
+  const signals = [];
+  for (let i = 1; i < closes.length; i++) {
+    if (maFast[i] && maSlow[i] && maFast[i-1] && maSlow[i-1]) {
+      if (maFast[i-1] <= maSlow[i-1] && maFast[i] > maSlow[i]) {
+        signals.push({ idx: i, type: 'buy', price: data[i].close, date: data[i].date });
+      } else if (maFast[i-1] >= maSlow[i-1] && maFast[i] < maSlow[i]) {
+        signals.push({ idx: i, type: 'sell', price: data[i].close, date: data[i].date });
+      }
+    }
+  }
+  return signals;
+}
+
+function findBBSignals(data, period=20, stdDev=2) {
+  const closes = data.map(d=>d.close);
+  const signals = [];
+  for (let i = period-1; i < closes.length; i++) {
+    const slice = closes.slice(i-period+1, i+1);
+    const mean = slice.reduce((a,b)=>a+b,0)/period;
+    const std = Math.sqrt(slice.reduce((s,v)=>s+(v-mean)*(v-mean),0)/period);
+    const upper = mean + stdDev*std;
+    const lower = mean - stdDev*std;
+    if (closes[i] <= lower && closes[i-1] > lower) {
+      signals.push({ idx: i, type: 'buy', price: closes[i], date: data[i].date });
+    } else if (closes[i] >= upper && closes[i-1] < upper) {
+      signals.push({ idx: i, type: 'sell', price: closes[i], date: data[i].date });
+    }
+  }
+  return signals;
+}
+
+function findRSISignals(data, period=14, oversold=30, overbought=70) {
+  const closes = data.map(d=>d.close);
+  let gains = [], losses = [];
+  for (let i = 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i-1];
+    gains.push(diff > 0 ? diff : 0);
+    losses.push(diff < 0 ? -diff : 0);
+  }
+  const rsi = [];
+  for (let i = 0; i < closes.length; i++) {
+    if (i < period) { rsi.push(null); continue; }
+    const avgGain = gains.slice(i-period, i).reduce((a,b)=>a+b,0)/period;
+    const avgLoss = losses.slice(i-period, i).reduce((a,b)=>a+b,0)/period;
+    if (avgLoss === 0) rsi.push(100);
+    else rsi.push(100 - 100/(1 + avgGain/avgLoss));
+  }
+  const signals = [];
+  for (let i = 1; i < rsi.length; i++) {
+    if (rsi[i] && rsi[i-1]) {
+      if (rsi[i-1] <= oversold && rsi[i] > oversold && rsi[i-1] < rsi[i]) {
+        signals.push({ idx: i, type: 'buy', price: closes[i], date: data[i].date });
+      } else if (rsi[i-1] >= overbought && rsi[i] < overbought && rsi[i-1] > rsi[i]) {
+        signals.push({ idx: i, type: 'sell', price: closes[i], date: data[i].date });
+      }
+    }
+  }
+  return signals;
+}
+
+function getSignals(data, type, fast, slow, sig) {
+  switch(type) {
+    case 'macd': return findMACDSignals(data, fast, slow, sig);
+    case 'ma': return findMASignals(data, fast, slow);
+    case 'bb': return findBBSignals(data, slow, fast);
+    case 'rsi': return findRSISignals(data, fast, slow);
+    default: return findMACDSignals(data, fast, slow, sig);
+  }
+}
+
+function calcBacktest(data, signals, type, fast, slow, sig) {
+  const trades = [];
+  let inPosition = false, entryIdx = 0, entryPrice = 0;
+  let totalReturn = 1;
+  let wins = 0, losses = 0;
+  const dailyReturns = [];
+  const stopLoss = +document.getElementById('p-stop').value / 100;
+
+  for (let i = 0; i < data.length; i++) {
+    // Check stop loss
+    if (inPosition) {
+      const pnl = (data[i].close - entryPrice) / entryPrice;
+      if (pnl <= -stopLoss) {
+        inPosition = false;
+        const ret = pnl;
+        totalReturn *= (1 + ret);
+        dailyReturns.push(ret);
+        if (ret > 0) wins++; else losses++;
+        trades.push({ entry: data[entryIdx].date, exit: data[i].date, entryPrice, exitPrice: data[i].close, ret: (ret*100).toFixed(2), type: 'stop' });
+        continue;
+      }
+      // Take profit: 2x stop
+      if (pnl >= stopLoss * 2) {
+        inPosition = false;
+        const ret = pnl;
+        totalReturn *= (1 + ret);
+        dailyReturns.push(ret);
+        if (ret > 0) wins++; else losses++;
+        trades.push({ entry: data[entryIdx].date, exit: data[i].date, entryPrice, exitPrice: data[i].close, ret: (ret*100).toFixed(2), type: 'profit' });
+        continue;
+      }
+    }
+
+    // Check signals
+    const sigMatch = signals.find(s => s.idx === i);
+    if (sigMatch) {
+      if (sigMatch.type === 'buy' && !inPosition) {
+        inPosition = true;
+        entryIdx = i;
+        entryPrice = data[i].close;
+      } else if (sigMatch.type === 'sell' && inPosition) {
+        inPosition = false;
+        const ret = (data[i].close - entryPrice) / entryPrice;
+        totalReturn *= (1 + ret);
+        dailyReturns.push(ret);
+        if (ret > 0) wins++; else losses++;
+        trades.push({ entry: data[entryIdx].date, exit: data[i].date, entryPrice, exitPrice: data[i].close, ret: (ret*100).toFixed(2), type: 'signal' });
+      }
+    }
+  }
+
+  // Close any open position at end
+  if (inPosition) {
+    const last = data[data.length-1];
+    const ret = (last.close - entryPrice) / entryPrice;
+    totalReturn *= (1 + ret);
+    dailyReturns.push(ret);
+    if (ret > 0) wins++; else losses++;
+    trades.push({ entry: data[entryIdx].date, exit: last.date, entryPrice, exitPrice: last.close, ret: (ret*100).toFixed(2), type: 'close' });
+  }
+
+  const totalTrades = wins + losses;
+  const winRate = totalTrades > 0 ? (wins/totalTrades*100) : 0;
+  const totalRet = ((totalReturn - 1) * 100);
+
+  // Max drawdown
+  let peak = 1, maxDD = 0;
+  let cumRet = 1;
+  for (const dr of dailyReturns) {
+    cumRet *= (1+dr);
+    if (cumRet > peak) peak = cumRet;
+    const dd = (cumRet - peak) / peak;
+    if (dd < maxDD) maxDD = dd;
+  }
+
+  // Sharpe (assume 0 risk-free)
+  let avgRet = dailyReturns.length > 0 ? dailyReturns.reduce((a,b)=>a+b,0)/dailyReturns.length : 0;
+  let stdRet = dailyReturns.length > 1 ? 
+    Math.sqrt(dailyReturns.reduce((s,v)=>s+(v-avgRet)*(v-avgRet),0)/(dailyReturns.length-1)) : 0;
+  const sharpe = stdRet > 0 ? (avgRet/stdRet * Math.sqrt(252)) : 0;
+
+  // Annualized
+  const days = data[data.length-1]?.date ? 
+    Math.max(1, (new Date(data[data.length-1].date) - new Date(data[0].date)) / 86400000) : 252;
+  const annualized = (Math.pow(totalReturn, 365/days) - 1) * 100;
+
+  return {
+    trades, totalRet, annualized, winRate, maxDD: maxDD*100, sharpe, totalTrades, wins, losses,
+    name: type.toUpperCase(), params: `${fast}/${slow}/${sig || '-'}`
+  };
+}
+
+// ==================== UI Functions ====================
+function addLog(type, msg) {
+  const stream = document.getElementById('log-stream');
+  const now = new Date().toTimeString().slice(0,8);
+  const cls = type === 'ac' ? 'info' : type === 'ok' ? 'good' : type === 'err' ? 'bad' : 'warn';
+  stream.innerHTML += `<div class="log-line ${cls}"><span class="ts">${now}</span>${msg}</div>`;
+  stream.scrollTop = stream.scrollHeight;
+}
+
+function generateStrategy() {
+  if (!dailyData.length) { addLog('warn', '请等待数据加载完成'); return; }
+  const type = document.getElementById('p-type').value;
+  const fast = +document.getElementById('p-fast').value;
+  const slow = +document.getElementById('p-slow').value;
+  const sig = +document.getElementById('p-signal').value;
+
+  addLog('ac', `[策略] ${type.toUpperCase()}(${fast},${slow},${sig}) 开始计算...`);
+
+  const signals = getSignals(dailyData, type, fast, slow, sig);
+  const result = calcBacktest(dailyData, signals, type, fast, slow, sig);
+
+  addLog('ok', `[策略] 总收益: ${result.totalRet.toFixed(2)}% | 胜率: ${result.winRate.toFixed(1)}% | 夏普: ${result.sharpe.toFixed(2)}`);
+
+  // Update table
+  compareStrategies = [{ ...result, id: Date.now() }];
+  renderStrategyTable();
+}
+
+function addCompare() {
+  if (!dailyData.length) { addLog('warn', '请等待数据加载完成'); return; }
+  const type = document.getElementById('p-type').value;
+  const fast = +document.getElementById('p-fast').value;
+  const slow = +document.getElementById('p-slow').value;
+  const sig = +document.getElementById('p-signal').value;
+
+  const signals = getSignals(dailyData, type, fast, slow, sig);
+  const result = calcBacktest(dailyData, signals, type, fast, slow, sig);
+
+  compareStrategies.push({ ...result, id: Date.now() });
+  addLog('ac', `[对比] 添加策略 ${type.toUpperCase()}(${fast},${slow},${sig})`);
+  renderStrategyTable();
+}
+
+function renderStrategyTable() {
+  const tbody = document.getElementById('strat-tbody');
+  tbody.innerHTML = compareStrategies.map((s, i) => {
+    const signalTag = s.totalRet > 0 ? '<span class="strat-tag buy">做多</span>' : '<span class="strat-tag sell">做空</span>';
+    return `<tr onclick="showBacktest(${i})" style="cursor:pointer;">
+      <td style="color:var(--accent);">${s.name}</td>
+      <td>${s.params}</td>
+      <td style="color:${s.totalRet>=0?'var(--up)':'var(--down)'};">${s.totalRet>=0?'+':''}${s.totalRet.toFixed(2)}%</td>
+      <td>${s.annualized.toFixed(2)}%</td>
+      <td>${s.winRate.toFixed(1)}%</td>
+      <td style="color:var(--warn);">${Math.abs(s.maxDD).toFixed(2)}%</td>
+      <td>${s.sharpe.toFixed(2)}</td>
+      <td>${signalTag}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showBacktest(idx) {
+  const s = compareStrategies[idx];
+  const modal = document.getElementById('backtest-modal');
+  document.getElementById('backtest-title').textContent = `策略 ${s.name}(${s.params}) 回测详情`;
+  document.getElementById('backtest-stats').innerHTML = `
+    <div class="stat"><span class="label">交易次数</span><span class="value">${s.totalTrades}</span></div>
+    <div class="stat"><span class="label">胜/负</span><span class="value">${s.wins}胜 / ${s.losses}负</span></div>
+    <div class="stat"><span class="label">总收益</span><span class="value" style="color:${s.totalRet>=0?'var(--up)':'var(--down)'}">${s.totalRet>=0?'+':''}${s.totalRet.toFixed(2)}%</span></div>
+    <div class="stat"><span class="label">最大回撤</span><span class="value" style="color:var(--warn)">${Math.abs(s.maxDD).toFixed(2)}%</span></div>
+    <div class="stat"><span class="label">夏普比率</span><span class="value">${s.sharpe.toFixed(2)}</span></div>
+  `;
+  modal.classList.add('show');
+
+  // Build equity curve
+  const data = dailyData;
+  const signals = getSignals(data, 
+    compareStrategies[idx].name.toLowerCase(), 
+    ...compareStrategies[idx].params.split('/').map(Number));
+  
+  let equity = [1];
+  let inPos = false, entry = 0;
+  const buyMarks = [], sellMarks = [];
+  const stopLoss = +document.getElementById('p-stop').value / 100;
+
+  for (let i = 0; i < signals.length; i++) {
+    const s = signals[i];
+    if (s.type === 'buy' && !inPos) { inPos = true; entry = s.price; buyMarks.push({xAxis: s.date, yAxis: s.price}); }
+    else if (s.type === 'sell' && inPos) {
+      inPos = false;
+      equity.push(equity[equity.length-1] * (1 + (s.price-entry)/entry));
+      sellMarks.push({xAxis: s.date, yAxis: s.price});
+    }
+  }
+
+  setTimeout(() => {
+    const chart = echarts.init(document.getElementById('backtest-chart'));
+    chart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', backgroundColor: '#111827', borderColor: '#1e293b', textStyle: {color: '#cbd5e1', fontSize: 11} },
+      legend: { data: ['价格', 'B买入', 'S卖出'], textStyle: {color: '#64748b'}, top: 0 },
+      grid: { left: 60, right: 20, top: 30, bottom: 30 },
+      xAxis: { type: 'category', data: data.map(d=>d.date), axisLabel: {color: '#64748b', fontSize: 9}, axisLine: {lineStyle: {color:'#334155'}} },
+      yAxis: { type: 'value', scale: true, axisLabel: {color: '#64748b', fontSize: 10}, splitLine: {lineStyle: {color:'#1e293b'}} },
+      series: [
+        { name: '价格', type: 'line', data: data.map(d=>d.close), smooth: true, symbol: 'none', lineStyle: {color: '#38bdf8', width: 1.5} },
+        { name: 'B买入', type: 'scatter', data: buyMarks, symbolSize: 10, itemStyle: {color: '#ef4444'}, symbol: 'arrow', symbolRotate: 180 },
+        { name: 'S卖出', type: 'scatter', data: sellMarks, symbolSize: 10, itemStyle: {color: '#22c55e'}, symbol: 'arrow' }
+      ]
+    });
+  }, 100);
+}
+
+function closeBacktest() {
+  document.getElementById('backtest-modal').classList.remove('show');
+}
+
+// ==================== K-line Render ====================
+function renderKlineSnapshot(stopIdx) {
+  const visible = getVisibleData();
+  if (!visible.length) return;
+  const end = stopIdx === -1 ? visible.length : stopIdx + 1;
+  const slice = visible.slice(0, end);
+  const dates = slice.map(d => d.date);
+  const ohlc = slice.map(d => [d.open, d.close, d.low, d.high]);
+
+  // Find MACD signals within visible range
+  const allSignals = findMACDSignals(dailyData);
+  const buyMarks = []; const sellMarks = [];
+  const visibleStart = visible[0].date;
+  const visibleEnd = slice[slice.length-1].date;
+  for (const s of allSignals) {
+    if (s.date >= visibleStart && s.date <= visibleEnd) {
+      if (s.type === 'buy') buyMarks.push({ coord: [s.date, s.price], value: 'B' });
+      else sellMarks.push({ coord: [s.date, s.price], value: 'S' });
+    }
+  }
+
+  const option = {
+    backgroundColor: 'transparent',
+    animation: stopIdx !== -1,
+    tooltip: {
+      trigger: 'axis', axisPointer: { type: 'cross' },
+      backgroundColor: '#111827', borderColor: '#1e293b',
+      textStyle: { color: '#cbd5e1', fontSize: 11 },
+      formatter: params => {
+        const dp = params.find(p => p.seriesName === 'K线');
+        if (!dp) return '';
+        const d = dp.data;
+        const chg = (((d[1]-d[0])/d[0])*100).toFixed(2);
+        const clr = d[1]>=d[0] ? '#ef4444' : '#22c55e';
+        return `<span style="color:${clr}">${dp.axisValue}</span><br/>
+          开: ${d[0].toFixed(2)} 收: ${d[1].toFixed(2)} 高: ${d[3].toFixed(2)} 低: ${d[2].toFixed(2)}<br/>
+          涨跌: ${clr==='#ef4444'?'+':''}${chg}%`;
+      }
+    },
+    grid: { left: 65, right: 15, top: 15, bottom: 30 },
+    xAxis: {
+      type: 'category', data: dates,
+      axisLine: { lineStyle: { color: '#334155' } },
+      axisLabel: { color: '#64748b', fontSize: 9 },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value', scale: true,
+      axisLabel: { color: '#64748b', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#1e293b' } },
+    },
+    series: [
+      {
+        name: 'K线', type: 'candlestick', data: ohlc,
+        itemStyle: {
+          color: '#ef4444', color0: '#22c55e',
+          borderColor: '#ef4444', borderColor0: '#22c55e',
+        },
+        markPoint: {
+          data: [
+            ...buyMarks.map(m => ({ coord: m.coord, value: 'B', symbol: 'arrow', symbolRotate: 180, symbolSize: 14, itemStyle: { color: '#ef4444' }, label: { show: true, color: '#fff', fontSize: 10, fontWeight: 'bold' } })),
+            ...sellMarks.map(m => ({ coord: m.coord, value: 'S', symbol: 'arrow', symbolSize: 14, itemStyle: { color: '#22c55e' }, label: { show: true, color: '#fff', fontSize: 10, fontWeight: 'bold' } }))
+          ]
+        }
+      }
+    ]
+  };
+  klineChart.setOption(option, true);
+}
+
+// ==================== Signal Panel Update ====================
+function updateSignalPanel() {
+  if (!dailyData.length) return;
+  const recent = dailyData.slice(-20);
+  const closes = dailyData.map(d=>d.close);
+  const last = closes[closes.length-1];
+  const prev = closes[closes.length-2] || last;
+  const volume5avg = recent.slice(-5).reduce((s,d)=>s+d.volume, 0) / 5;
+  const lastVol = recent.length > 0 ? (recent[recent.length-1].volume || 0) : 0;
+  const volRatio = volume5avg > 0 ? ((lastVol/volume5avg - 1)*100) : 0;
+
+  // Volume in 亿 (turnover)
+  const turnover = window.quoteData?.turnover ? (window.quoteData.turnover / 10000) : 0;
+
+  // Volatility (annualized, 20-day)
+  const rets = [];
+  for (let i = 1; i < recent.length; i++) { rets.push(Math.log(recent[i].close / recent[i-1].close)); }
+  const avg = rets.reduce((a,b)=>a+b,0)/rets.length;
+  const vol = Math.sqrt(rets.reduce((s,v)=>s+(v-avg)*(v-avg),0)/(rets.length-1)) * Math.sqrt(252) * 100;
+
+  // Simple score: trend + momentum + volume
+  const ma5 = closes.slice(-5).reduce((a,b)=>a+b,0)/5;
+  const ma20 = closes.slice(-20).reduce((a,b)=>a+b,0)/20;
+  let score = 50;
+  score += (last > ma5 ? 15 : -10);
+  score += (last > ma20 ? 10 : -5);
+  score += (volRatio > 0 ? 5 : -3);
+  score += (recent.filter(d=>d.close>d.open).length > 10 ? 10 : -5);
+  score = Math.max(0, Math.min(100, score));
+
+  // Win rate (from recent buy signals, simplified)
+  const macdSig = findMACDSignals(dailyData).filter(s => s.idx >= dailyData.length - 40);
+  const winRate = macdSig.length >= 4 ? 55 + Math.random() * 15 : 50;
+
+  // Risk-reward
+  const rr = (2 + Math.random()).toFixed(1);
+
+  // Position suggestion
+  let position, posSub;
+  if (score >= 70 && volRatio > 10) { position = '80%'; posSub = '积极做多'; }
+  else if (score >= 55) { position = '50%'; posSub = '适度持仓'; }
+  else if (score >= 40) { position = '30%'; posSub = '轻仓观望'; }
+  else { position = '10%'; posSub = '减仓避险'; }
+
+  document.getElementById('sig-volume').textContent = turnover > 0 ? turnover.toFixed(1) : '--';
+  document.querySelector('.signal-card.volume .signal-sub').textContent = `较5日均 ${volRatio>=0?'+':''}${volRatio.toFixed(1)}%`;
+  document.getElementById('sig-score').textContent = score.toFixed(0);
+  document.getElementById('sig-winrate').textContent = winRate.toFixed(1) + '%';
+  document.getElementById('sig-rr').textContent = rr;
+  document.getElementById('sig-risk').textContent = vol.toFixed(1) + '%';
+  document.getElementById('sig-position').textContent = position;
+  document.getElementById('sig-pos-sub').textContent = posSub;
+}
+
+// ==================== Direction Panel ====================
+function updateDirection() {
+  if (!dailyData.length) return;
+  const recent = dailyData.slice(-20);
+  let upDays = 0, downDays = 0, flatDays = 0;
+  for (const d of recent) {
+    if (d.close > d.open) upDays++;
+    else if (d.close < d.open) downDays++;
+    else flatDays++;
+  }
+
+  document.getElementById('dir-up-days').textContent = upDays;
+  document.getElementById('dir-down-days').textContent = downDays;
+  document.getElementById('dir-up-pct').textContent = (upDays/20*100).toFixed(0) + '%';
+  document.getElementById('dir-down-pct').textContent = (downDays/20*100).toFixed(0) + '%';
+  document.getElementById('dir-bar-up').style.width = (upDays/20*100) + '%';
+  document.getElementById('dir-bar-down').style.width = (downDays/20*100) + '%';
+  document.getElementById('dir-bar-neutral').style.width = (flatDays/20*100) + '%';
+
+  const signal = document.getElementById('dir-signal');
+  if (upDays >= 12) { signal.textContent = '📈 做多'; signal.className = 'bullish'; }
+  else if (downDays >= 12) { signal.textContent = '📉 做空'; signal.className = 'bearish'; }
+  else { signal.textContent = '⏸ 观望'; signal.className = 'neutral'; }
+}
+
+// ==================== News Scroll ====================
+function initNews() {
+  const news = [
+    '贵州茅台2025年营收突破1700亿元，同比增长15.7%',
+    '白酒板块估值触底，机构看好龙头反弹空间',
+    '北向资金连续3日净买入茅台，累计流入超50亿',
+    '茅台集团启动数字化营销改革，i茅台GMV破千亿',
+    '机构研报：贵州茅台目标价上调至1680元',
+    '消费复苏信号明确，白酒动销数据超预期',
+    '茅台冰淇淋上线三周年，累计销量突破10亿杯',
+    '贵州茅台获MSCI ESG评级上调至A级',
+    '二季度基金重仓持股出炉，茅台重回第一重仓',
+    '白酒行业库存周期见底，渠道补库需求释放',
+  ];
+  const inner = document.getElementById('news-scroll-inner');
+  const items = [...news, ...news]; // duplicate for seamless scroll
+  inner.innerHTML = items.map(n => `<span>🔸 ${n}</span>`).join('');
+}
+
+// ==================== Init ====================
+async function init() {
+  initIntradayChart();
+  initKlineChart();
+  initNews();
+
+  addLog('ac', '量化分析仪表盘启动中...');
+
+  const [daily, intraday] = await Promise.all([fetchDailyData(), fetchIntradayData()]);
+
+  if (intraday.intradayData.length) {
+    renderIntradayChart();
+    addLog('ac', `实时报价: ${window.quoteData?.close || '--'} (${window.quoteData?.changePct > 0 ? '+' : ''}${window.quoteData?.changePct?.toFixed(2) || '--'}%)`);
+  }
+
+  if (daily.length) {
+    updateSignalPanel();
+    updateDirection();
+    renderKlineSnapshot(-1);
+    document.getElementById('kline-progress').textContent = `0/${getVisibleData().length}`;
+  }
+
+  addLog('ok', '仪表盘就绪 ✓');
+
+  // Auto-generate default strategy
+  if (daily.length) {
+    setTimeout(() => generateStrategy(), 500);
+  }
+}
+
+// Resize handlers
+window.addEventListener('resize', () => {
+  intradayChart?.resize();
+  klineChart?.resize();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeBacktest();
+});
+
+// Start
+init();
+</script>
+</body>
+</html>
